@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-select=no">
+    <title>Space Scavenger 2.5D 🚀 裝甲修正版</title>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --panel-bg: #1e293b;
+            --text-color: #f8fafc;
+            --accent-color: #38bdf8;
+            --danger-color: #ef4444;
+            --success-color: #22c55e;
+            --warning-color: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 6px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh; /* 強制綁定螢幕高度，防止滾動 */
+            overflow: hidden;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2px;
+            flex-shrink: 0;
+        }
+
+        header h1 {
+            font-size: 1.1rem;
+            color: var(--accent-color);
+        }
+
+        .tips-banner {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 6px;
+            font-size: 0.7rem;
+            line-height: 1.3;
+            margin-bottom: 6px;
+            color: #cbd5e1;
+            flex-shrink: 0;
+        }
+
+        .comp-legend {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2px;
+            margin-top: 4px;
+            border-top: 1px dashed #475569;
+            padding-top: 4px;
+            color: var(--accent-color);
+        }
+
+        .game-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            grid-template-rows: calc(40vh - 35px) 18vh calc(42vh - 20px);
+            gap: 6px;
+            width: 100%;
+            height: 100%;
+            flex-grow: 1;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .panel-title {
+            font-size: 0.75rem;
+            margin-bottom: 4px;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 2px;
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .iso-container {
+            perspective: 800px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-grow: 1;
+            transform: scale(0.82);
+        }
+
+        .ship-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 32px);
+            grid-template-rows: repeat(8, 32px);
+            gap: 4px;
+            transform: rotateX(45deg) rotateZ(-25deg);
+            transform-style: preserve-3d;
+            background: rgba(51, 65, 85, 0.2);
+            padding: 6px;
+            border-radius: 6px;
+        }
+
+        .grid-cell {
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid #475569;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            cursor: pointer;
+            position: relative;
+            transform-style: preserve-3d;
+            height: 32px;
+            width: 32px;
+        }
+
+        .grid-cell.occupied {
+            background: #0284c7;
+            border-color: #38bdf8;
+            transform: translateZ(8px);
+            box-shadow: -2px 2px 3px rgba(0,0,0,0.5);
+        }
+
+        .map-path {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            justify-content: center;
+            flex-grow: 1;
+        }
+
+        .map-row { display: flex; gap: 2px; }
+        .map-row.reverse { flex-direction: row-reverse; }
+
+        .map-cell {
+            width: 100%;
+            height: 18px;
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.55rem;
+            font-weight: bold;
+        }
+
+        .map-cell.multiplier { background: #7c2d12; border-color: #ea580c; }
+        
+        .map-cell.active-player {
+            background: #16a34a !important;
+            border-color: #4ade80 !important;
+            box-shadow: 0 0 6px #22c55e;
+        }
+
+        .control-panel {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 6px;
+        }
+
+        .dice-area {
+            display: flex;
+            gap: 4px;
+            justify-content: center;
+            margin: 4px 0;
+            min-height: 36px;
+        }
+
+        .die {
+            width: 36px;
+            height: 36px;
+            background: white;
+            color: #0f172a;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .die.selected {
+            border: 2px solid var(--accent-color);
+            transform: translateY(-2px);
+        }
+
+        .btn {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.8rem;
+            width: 100%;
+        }
+        .btn:disabled { background: #475569; }
+
+        .status-dashboard {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            background: #0f172a;
+            padding: 4px;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            margin-top: 2px;
+        }
+
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .rad-bar-bg {
+            background: #334155;
+            height: 5px;
+            width: 100%;
+            border-radius: 3px;
+            margin-top: 2px;
+            overflow: hidden;
+        }
+
+        .rad-bar-fill {
+            background: var(--danger-color);
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .log-area {
+            background: #0f172a;
+            border-radius: 4px;
+            padding: 4px;
+            flex-grow: 1;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.65rem;
+            color: #a7f3d0;
+        }
+
+        .save-tools {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+            margin-top: 4px;
+        }
+        .btn-sec { background: #4b5563; padding: 2px; font-size: 0.65rem; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Space Scavenger 🚀</h1>
+    </header>
+
+    <div class="tips-banner">
+        <strong>🎮 玩法</strong>：選下方骰子 ➔ <strong>直接戳上方 2.5D 網格</strong>建造，或點綠色鈕前進。輻射達 10 失敗。
+        <div class="comp-legend">
+            <div>⚀ 🛡️ 裝甲(擋輻射)</div>
+            <div>⚁ 📦 貨艙區</div>
+            <div>⚂ 🛸 無人機</div>
+            <div>⚃ 🔋 燃料箱</div>
+            <div>⚄ ⚙️ 推進器</div>
+            <div>⚅ 💎 高能核(僅前進)</div>
+        </div>
+    </div>
+
+    <div class="game-container">
+        
+        <div class="panel">
+            <div class="panel-title">
+                <span>🛸 飛船結構艙 (觸控網格建造)</span>
+            </div>
+            <div class="iso-container">
+                <div class="ship-grid" id="shipGrid"></div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title">🌌 星際航線航次</div>
+            <div class="map-path" id="spaceMap"></div>
+            
+            <div class="status-dashboard">
+                <div class="status-row">
+                    <div>📦 廢料: <span id="statScrap" style="color:var(--accent-color); font-weight:bold;">0</span></div>
+                    <div>☢️ 輻射: <span id="statRads" style="color:var(--danger-color); font-weight:bold;">0 / 10</span></div>
+                </div>
+                <div class="rad-bar-bg">
+                    <div class="rad-bar-fill" id="radBar"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel control-panel">
+            <div>
+                <button class="btn" id="rollBtn" onclick="rollDice()">🎲 系統擲骰</button>
+                <div class="dice-area" id="diceContainer"></div>
+                <button class="btn" id="actionBtn" onclick="executeAction()" style="background: var(--success-color);" disabled>🚀 引擎前進</button>
+            </div>
+
+            <div style="display: flex; flex-direction: column; justify-content: space-between;">
+                <div class="log-area" id="logArea"><div>系統就緒。</div></div>
+                <div class="save-tools">
+                    <button class="btn btn-sec" onclick="exportGame()">📤 備份</button>
+                    <button class="btn btn-sec" onclick="importGame()">📥 讀取</button>
+                </div>
+                <input type="file" id="importFile" style="display:none;" onchange="handleFileImport(event)" accept=".json">
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let gameState = {
+            scrap: 0, rads: 0, mapPosition: 0, dice: [], selectedDieIndex: null,
+            shipLayout: Array(8).fill(null).map(() => Array(6).fill(null)),
+            multiplierPositions: [4, 12, 22, 32, 42]
+        };
+
+        const diceIcons = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+        const componentMap = {
+            1: { name: '裝甲', icon: '🛡️' }, 2: { name: '貨艙', icon: '📦' },
+            3: { name: '無人機', icon: '🛸' }, 4: { name: '燃料', icon: '🔋' },
+            5: { name: '推進器', icon: '⚙️' }, 6: { name: '高能核', icon: '💎' }
+        };
+
+        function initShipGrid() {
+            const gridEl = document.getElementById('shipGrid');
+            gridEl.innerHTML = '';
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 6; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'grid-cell';
+                    if (gameState.shipLayout[r][c] !== null) {
+                        cell.classList.add('occupied');
+                        cell.innerText = componentMap[gameState.shipLayout[r][c]].icon;
+                    }
+                    cell.addEventListener('click', () => placeComponent(r, c));
+                    gridEl.appendChild(cell);
+                }
+            }
+        }
+
+        function initSpaceMap() {
+            const mapEl = document.getElementById('spaceMap');
+            mapEl.innerHTML = '';
+            for (let i = 0; i < 48; i += 12) {
+                const row = document.createElement('div');
+                row.className = 'map-row';
+                if ((i / 12) % 2 === 1) row.classList.add('reverse');
+                for (let j = 0; j < 12; j++) {
+                    const idx = i + j;
+                    const cell = document.createElement('div');
+                    cell.className = 'map-cell';
+                    cell.id = `map-cell-${idx}`;
+                    if (gameState.multiplierPositions.includes(idx)) {
+                        cell.classList.add('multiplier');
+                        cell.innerText = `X${gameState.multiplierPositions.indexOf(idx) + 1}`;
+                    } else if (idx === 47) cell.innerText = '🏁';
+                    else if (idx === 0) cell.innerText = '🏠';
+                    row.appendChild(cell);
+                }
+                mapEl.appendChild(row);
+            }
+            updatePlayerPosition();
+        }
+
+        function updatePlayerPosition() {
+            document.querySelectorAll('.map-cell').forEach(c => c.classList.remove('active-player'));
+            const currentCell = document.getElementById(`map-cell-${gameState.mapPosition}`);
+            if (currentCell) currentCell.classList.add('active-player');
+        }
+
+        function rollDice() {
+            gameState.dice = [];
+            let drones = 0;
+            for(let r=0; r<8; r++) {
+                for(let c=0; c<6; c++) if(gameState.shipLayout[r][c] === 3) drones++;
+            }
+            let total = 3 + drones;
+            for(let i=0; i<total; i++) gameState.dice.push(Math.floor(Math.random() * 6) + 1);
+            gameState.selectedDieIndex = null;
+            renderDice();
+            document.getElementById('actionBtn').disabled = true;
+            addLog(`🎲 系統擲出 ${total} 顆骰子。`);
+        }
+
+        function renderDice() {
+            const container = document.getElementById('diceContainer');
+            container.innerHTML = '';
+            gameState.dice.forEach((val, idx) => {
+                const dieEl = document.createElement('div');
+                dieEl.className = 'die';
+                if (gameState.selectedDieIndex === idx) dieEl.classList.add('selected');
+                dieEl.innerText = diceIcons[val - 1];
+                dieEl.addEventListener('click', () => {
+                    gameState.selectedDieIndex = idx;
+                    renderDice();
+                    document.getElementById('actionBtn').disabled = false;
+                    addLog(`選中點數 ${val}。戳網格建造或點引擎前進。`);
+                });
+                container.appendChild(dieEl);
+            });
+        }
+
+        // 核心修正：計算前進動作時，將裝甲板列入輻射扣抵
+        function executeAction() {
+            if (gameState.selectedDieIndex === null) return;
+            const val = gameState.dice[gameState.selectedDieIndex];
+            
+            // 1. 計算步數
+            let steps = val === 6 ? 3 : 1;
+            gameState.mapPosition = Math.min(47, gameState.mapPosition + steps);
+            
+            // 2. 計算原始輻射傷害
+            let baseRads = val === 6 ? 2 : (Math.random() > 0.5 ? 1 : 0);
+            
+            // 3. 計算船體上的裝甲板數量 (點數為 1 的組件)
+            let armorCount = 0;
+            for(let r=0; r<8; r++) {
+                for(let c=0; c<6; c++) {
+                    if(gameState.shipLayout[r][c] === 1) armorCount++;
+                }
+            }
+            
+            // 4. 計算折抵後的最終輻射
+            let finalRadsDamage = Math.max(0, baseRads - armorCount);
+            gameState.rads += finalRadsDamage;
+
+            // 日誌提示
+            if (baseRads > 0 && armorCount > 0) {
+                addLog(`🛡️ 裝甲發揮作用！抵消了 ${Math.min(baseRads, armorCount)} 點輻射。`);
+            }
+
+            // 5. 倍率格判定
+            if (gameState.multiplierPositions.includes(gameState.mapPosition)) {
+                let m = gameState.multiplierPositions.indexOf(gameState.mapPosition) + 1;
+                gameState.scrap += m * 5;
+                addLog(`✨ 抵達 X${m} 倍率格！`);
+            }
+
+            gameState.dice.splice(gameState.selectedDieIndex, 1);
+            gameState.selectedDieIndex = null;
+            renderDice(); updatePlayerPosition(); updateUI(); checkGameOver();
+            document.getElementById('actionBtn').disabled = true;
+        }
+
+        function placeComponent(row, col) {
+            if (gameState.selectedDieIndex === null) {
+                alert("請先點選下方的骰子！");
+                return;
+            }
+            const val = gameState.dice[gameState.selectedDieIndex];
+            if (val === 6) { alert("高能核心不能建造！"); return; }
+            if (gameState.shipLayout[row][col] !== null) { alert("此格已有設備！"); return; }
+
+            gameState.shipLayout[row][col] = val;
+            initShipGrid();
+
+            addLog(`🛠️ 建造：[${row+1}, ${col+1}] 蓋上 ${componentMap[val].name}。`);
+            
+            gameState.dice.splice(gameState.selectedDieIndex, 1);
+            gameState.selectedDieIndex = null;
+            renderDice(); updateUI();
+            document.getElementById('actionBtn').disabled = true;
+        }
+
+        function updateUI() {
+            document.getElementById('statScrap').innerText = gameState.scrap;
+            document.getElementById('statRads').innerText = `${gameState.rads} / 10`;
+            const percentage = Math.min(100, gameState.rads * 10);
+            document.getElementById('radBar').style.width = `${percentage}%`;
+        }
+
+        function addLog(t) {
+            const logArea = document.getElementById('logArea');
+            logArea.innerHTML = `<div>> ${t}</div>` + logArea.innerHTML;
+        }
+
+        function checkGameOver() {
+            if (gameState.rads >= 10) { alert("💥 輻射滿載，飛船解體！"); resetGame(); }
+            else if (gameState.mapPosition >= 47) { alert(`🎉 順利抵達終點！獲得 ${gameState.scrap} 廢料！`); resetGame(); }
+        }
+
+        function resetGame() {
+            gameState.scrap = 0; gameState.rads = 0; gameState.mapPosition = 0;
+            gameState.dice = []; gameState.selectedDieIndex = null;
+            gameState.shipLayout = Array(8).fill(null).map(() => Array(6).fill(null));
+            initShipGrid(); initSpaceMap(); updateUI();
+        }
+
+        function exportGame() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(gameState));
+            const a = document.createElement('a');
+            a.setAttribute("href", dataStr);
+            a.setAttribute("download", `SpaceScavenger_Save.json`);
+            a.click();
+        }
+
+        function importGame() { document.getElementById('importFile').click(); }
+
+        function handleFileImport(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    gameState = JSON.parse(evt.target.result);
+                    initSpaceMap(); updatePlayerPosition(); updateUI(); renderDice(); initShipGrid();
+                    addLog("📥 存檔讀取成功！");
+                } catch(err) { alert("檔案讀取失敗！"); }
+            };
+            reader.readAsText(file);
+        }
+
+        window.onload = () => {
+            initShipGrid();
+            initSpaceMap();
+            updateUI();
+        };
+    </script>
+</body>
+</html>
